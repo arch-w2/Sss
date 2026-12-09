@@ -1,0 +1,400 @@
+-- Servicios
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+
+-- Limpieza de interfaz previa
+local existing = CoreGui:FindFirstChild("InterfazEstrellas") or player:WaitForChild("PlayerGui"):FindFirstChild("InterfazEstrellas")
+if existing then existing:Destroy() end
+
+-- ==========================================
+-- CONFIGURACIÓN ESTILO JSON PACK
+-- ==========================================
+local ConfigPack = {
+    Titulo = "DELTA // PANEL",
+    Tamano = {Ancho = 540, Alto = 360}, -- Más grande hacia arriba y ancho
+    AnchoLateral = 135,
+    Estrellas = {
+        Cantidad = 60,
+        Color = Color3.fromRGB(255, 255, 255),
+        VelocidadMin = 4,
+        VelocidadMax = 10
+    },
+    Notificaciones = {
+        Ancho = 280,
+        Alto = 40,
+        Duracion = 3,
+        Icono = "🔔"
+    },
+    Tema = {
+        FondoPrincipal = Color3.fromRGB(12, 12, 16),
+        PanelLateral = Color3.fromRGB(18, 18, 24),
+        BarraSuperior = Color3.fromRGB(22, 22, 28),
+        BotonNormal = Color3.fromRGB(28, 28, 36),
+        BotonActivo = Color3.fromRGB(65, 105, 225),
+        NotifFondo = Color3.fromRGB(16, 16, 22),
+        NotifAcento = Color3.fromRGB(65, 105, 225),
+        Texto = Color3.fromRGB(240, 240, 245)
+    },
+    Pestanas = {
+        {
+            Nombre = "Principal",
+            Icono = "🏠",
+            Elementos = {
+                {Tipo = "Boton", Texto = "Ejecutar Acción 1", Accion = "print_hola"},
+                {Tipo = "Boton", Texto = "Verificar Jugador", Accion = "info_jugador"},
+                {Tipo = "Boton", Texto = "Probar Notificación", Accion = "alerta"}
+            }
+        },
+        {
+            Nombre = "Visuales",
+            Icono = "✨",
+            Elementos = {
+                {Tipo = "Boton", Texto = "Estrellas Color Cian", Accion = "estrellas_cian"},
+                {Tipo = "Boton", Texto = "Estrellas Blancas", Accion = "estrellas_blancas"}
+            }
+        },
+        {
+            Nombre = "Ajustes",
+            Icono = "⚙️",
+            Elementos = {
+                {Tipo = "Boton", Texto = "Cerrar Interfaz", Accion = "cerrar"}
+            }
+        }
+    }
+}
+
+-- ==========================================
+-- SCREENGUI PRINCIPAL
+-- ==========================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "InterfazEstrellas"
+ScreenGui.ResetOnSpawn = false
+if not pcall(function() ScreenGui.Parent = CoreGui end) then
+    ScreenGui.Parent = player:WaitForChild("PlayerGui")
+end
+
+-- ==========================================
+-- SISTEMA DE NOTIFICACIONES (ABAJO DERECHA)
+-- ==========================================
+local NotifContainer = Instance.new("Frame")
+NotifContainer.Name = "NotifContainer"
+NotifContainer.Size = UDim2.new(0, ConfigPack.Notificaciones.Ancho, 1, -20)
+NotifContainer.Position = UDim2.new(1, -(ConfigPack.Notificaciones.Ancho + 12), 0, 10)
+NotifContainer.BackgroundTransparency = 1
+NotifContainer.BorderSizePixel = 0
+NotifContainer.ZIndex = 10
+NotifContainer.Parent = ScreenGui
+
+local NotifLayout = Instance.new("UIListLayout")
+NotifLayout.Padding = UDim.new(0, 6)
+NotifLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+NotifLayout.SortOrder = Enum.SortOrder.LayoutOrder
+NotifLayout.Parent = NotifContainer
+
+local function Notificar(mensaje, iconoCustom)
+    local wrapper = Instance.new("Frame")
+    wrapper.Size = UDim2.new(1, 0, 0, ConfigPack.Notificaciones.Alto)
+    wrapper.BackgroundTransparency = 1
+    wrapper.BorderSizePixel = 0
+    wrapper.ClipsDescendants = true
+    wrapper.Parent = NotifContainer
+
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 1, 0)
+    card.Position = UDim2.new(1, 10, 0, 0)
+    card.BackgroundColor3 = ConfigPack.Tema.NotifFondo
+    card.BorderSizePixel = 0
+    card.Parent = wrapper
+
+    local accent = Instance.new("Frame")
+    accent.Size = UDim2.new(0, 3, 1, 0)
+    accent.BackgroundColor3 = ConfigPack.Tema.NotifAcento
+    accent.BorderSizePixel = 0
+    accent.Parent = card
+
+    local iconLabel = Instance.new("TextLabel")
+    iconLabel.Size = UDim2.new(0, 34, 1, 0)
+    iconLabel.Position = UDim2.new(0, 4, 0, 0)
+    iconLabel.BackgroundTransparency = 1
+    iconLabel.Text = iconoCustom or ConfigPack.Notificaciones.Icono
+    iconLabel.TextColor3 = ConfigPack.Tema.Texto
+    iconLabel.Font = Enum.Font.Code
+    iconLabel.TextSize = 15
+    iconLabel.Parent = card
+
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Size = UDim2.new(1, -44, 1, 0)
+    textLabel.Position = UDim2.new(0, 38, 0, 0)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Text = mensaje
+    textLabel.TextColor3 = ConfigPack.Tema.Texto
+    textLabel.Font = Enum.Font.Code
+    textLabel.TextSize = 12
+    textLabel.TextXAlignment = Enum.TextXAlignment.Left
+    textLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    textLabel.Parent = card
+
+    local tweenIn = TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0, 0, 0, 0)
+    })
+    tweenIn:Play()
+
+    task.delay(ConfigPack.Notificaciones.Duracion, function()
+        if card and card.Parent then
+            local tweenOut = TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(1, 10, 0, 0)
+            })
+            tweenOut:Play()
+            tweenOut.Completed:Wait()
+            wrapper:Destroy()
+        end
+    end)
+end
+
+-- ==========================================
+-- DICCIONARIO DE FUNCIONES
+-- ==========================================
+local Acciones = {
+    print_hola = function()
+        Notificar("Acción 1 ejecutada con éxito.", "✅")
+    end,
+    info_jugador = function()
+        Notificar("Usuario: " .. player.Name, "👤")
+    end,
+    alerta = function()
+        Notificar("Notificación de sistema activa.", "🔔")
+    end,
+    estrellas_cian = function(estrellas)
+        for _, s in ipairs(estrellas) do s.BackgroundColor3 = Color3.fromRGB(0, 220, 255) end
+        Notificar("Estrellas cambiadas a cian.", "✨")
+    end,
+    estrellas_blancas = function(estrellas)
+        for _, s in ipairs(estrellas) do s.BackgroundColor3 = Color3.fromRGB(255, 255, 255) end
+        Notificar("Estrellas restauradas a blanco.", "✨")
+    end,
+    cerrar = function(_, gui)
+        gui:Destroy()
+    end
+}
+
+-- ==========================================
+-- VENTANA PRINCIPAL Y PANEL LATERAL
+-- ==========================================
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, ConfigPack.Tamano.Ancho, 0, ConfigPack.Tamano.Alto)
+MainFrame.Position = UDim2.new(0.5, -ConfigPack.Tamano.Ancho/2, 0.5, -ConfigPack.Tamano.Alto/2)
+MainFrame.BackgroundColor3 = ConfigPack.Tema.FondoPrincipal
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+
+-- Fondo de Estrellas
+local StarLayer = Instance.new("Frame")
+StarLayer.Size = UDim2.new(1, 0, 1, 0)
+StarLayer.BackgroundTransparency = 1
+StarLayer.BorderSizePixel = 0
+StarLayer.ZIndex = 1
+StarLayer.Parent = MainFrame
+
+local listaEstrellas = {}
+for i = 1, ConfigPack.Estrellas.Cantidad do
+    local star = Instance.new("Frame")
+    local size = math.random(1, 3)
+    star.Size = UDim2.new(0, size, 0, size)
+    star.Position = UDim2.new(math.random(), 0, math.random(), 0)
+    star.BackgroundColor3 = ConfigPack.Estrellas.Color
+    star.BackgroundTransparency = math.random(2, 7) / 10
+    star.BorderSizePixel = 0
+    star.ZIndex = 1
+    star.Parent = StarLayer
+    table.insert(listaEstrellas, star)
+
+    task.spawn(function()
+        while star and star.Parent do
+            local duracion = math.random(ConfigPack.Estrellas.VelocidadMin, ConfigPack.Estrellas.VelocidadMax)
+            local startX = math.random()
+            star.Position = UDim2.new(startX, 0, 1.05, 0)
+            local tween = TweenService:Create(
+                star,
+                TweenInfo.new(duracion, Enum.EasingStyle.Linear),
+                {Position = UDim2.new(startX, 0, -0.05, 0)}
+            )
+            tween:Play()
+            tween.Completed:Wait()
+        end
+    end)
+end
+
+-- Barra Superior
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 34)
+TopBar.BackgroundColor3 = ConfigPack.Tema.BarraSuperior
+TopBar.BackgroundTransparency = 0.15
+TopBar.BorderSizePixel = 0
+TopBar.ZIndex = 3
+TopBar.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -40, 1, 0)
+Title.Position = UDim2.new(0, 12, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = ConfigPack.Titulo
+Title.TextColor3 = ConfigPack.Tema.Texto
+Title.Font = Enum.Font.Code
+Title.TextSize = 14
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.ZIndex = 3
+Title.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 34, 0, 34)
+CloseBtn.Position = UDim2.new(1, -34, 0, 0)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+CloseBtn.Font = Enum.Font.Code
+CloseBtn.TextSize = 14
+CloseBtn.ZIndex = 3
+CloseBtn.Parent = TopBar
+CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+
+-- Panel Lateral (Con soporte para Emojis + Texto)
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, ConfigPack.AnchoLateral, 1, -34)
+Sidebar.Position = UDim2.new(0, 0, 0, 34)
+Sidebar.BackgroundColor3 = ConfigPack.Tema.PanelLateral
+Sidebar.BackgroundTransparency = 0.2
+Sidebar.BorderSizePixel = 0
+Sidebar.ZIndex = 2
+Sidebar.Parent = MainFrame
+
+local SideLayout = Instance.new("UIListLayout")
+SideLayout.Padding = UDim.new(0, 2)
+SideLayout.Parent = Sidebar
+
+-- Área de Contenido
+local ContentArea = Instance.new("Frame")
+ContentArea.Size = UDim2.new(1, -ConfigPack.AnchoLateral, 1, -34)
+ContentArea.Position = UDim2.new(0, ConfigPack.AnchoLateral, 0, 34)
+ContentArea.BackgroundTransparency = 1
+ContentArea.BorderSizePixel = 0
+ContentArea.ZIndex = 2
+ContentArea.Parent = MainFrame
+
+local paginas = {}
+local botonesSidebar = {}
+
+for index, tabData in ipairs(ConfigPack.Pestanas) do
+    local tabBtn = Instance.new("TextButton")
+    tabBtn.Size = UDim2.new(1, 0, 0, 38)
+    tabBtn.BackgroundColor3 = (index == 1) and ConfigPack.Tema.BotonActivo or ConfigPack.Tema.PanelLateral
+    tabBtn.BackgroundTransparency = (index == 1) and 0.2 or 0.5
+    tabBtn.BorderSizePixel = 0
+    tabBtn.Text = ""
+    tabBtn.ZIndex = 3
+    tabBtn.Parent = Sidebar
+    table.insert(botonesSidebar, tabBtn)
+
+    -- Emoji a la izquierda
+    local emojiLbl = Instance.new("TextLabel")
+    emojiLbl.Size = UDim2.new(0, 30, 1, 0)
+    emojiLbl.Position = UDim2.new(0, 6, 0, 0)
+    emojiLbl.BackgroundTransparency = 1
+    emojiLbl.Text = tabData.Icono or "📁"
+    emojiLbl.TextColor3 = ConfigPack.Tema.Texto
+    emojiLbl.Font = Enum.Font.Code
+    emojiLbl.TextSize = 15
+    emojiLbl.ZIndex = 4
+    emojiLbl.Parent = tabBtn
+
+    -- Texto de la pestaña a la derecha del emoji
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Size = UDim2.new(1, -40, 1, 0)
+    nameLbl.Position = UDim2.new(0, 38, 0, 0)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Text = tabData.Nombre
+    nameLbl.TextColor3 = ConfigPack.Tema.Texto
+    nameLbl.Font = Enum.Font.Code
+    nameLbl.TextSize = 13
+    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    nameLbl.ZIndex = 4
+    nameLbl.Parent = tabBtn
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1, -16, 1, -16)
+    page.Position = UDim2.new(0, 8, 0, 8)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Visible = (index == 1)
+    page.ZIndex = 3
+    page.Parent = ContentArea
+    table.insert(paginas, page)
+
+    local pageLayout = Instance.new("UIListLayout")
+    pageLayout.Padding = UDim.new(0, 6)
+    pageLayout.Parent = page
+
+    for _, elem in ipairs(tabData.Elementos) do
+        if elem.Tipo == "Boton" then
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1, -4, 0, 34)
+            btn.BackgroundColor3 = ConfigPack.Tema.BotonNormal
+            btn.BackgroundTransparency = 0.25
+            btn.BorderSizePixel = 0
+            btn.Text = elem.Texto
+            btn.TextColor3 = ConfigPack.Tema.Texto
+            btn.Font = Enum.Font.Code
+            btn.TextSize = 13
+            btn.ZIndex = 3
+            btn.Parent = page
+
+            btn.MouseButton1Click:Connect(function()
+                local fn = Acciones[elem.Accion]
+                if fn then fn(listaEstrellas, ScreenGui) end
+            end)
+        end
+    end
+
+    tabBtn.MouseButton1Click:Connect(function()
+        for i, p in ipairs(paginas) do
+            p.Visible = (i == index)
+            botonesSidebar[i].BackgroundColor3 = (i == index) and ConfigPack.Tema.BotonActivo or ConfigPack.Tema.PanelLateral
+            botonesSidebar[i].BackgroundTransparency = (i == index) and 0.2 or 0.5
+        end
+    end)
+end
+
+-- Sistema de arrastre
+local dragging, dragInput, dragStart, startPos
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+TopBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Notificación inicial
+Notificar("Interfaz cargada correctamente.", "🚀")
